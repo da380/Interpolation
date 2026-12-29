@@ -69,6 +69,18 @@
         "INTERPOLATION_BUILD_TESTS": "OFF",
         "INTERPOLATION_BUILD_EXAMPLES": "OFF"
       }
+    },
+    {
+      "name": "minimal",
+      "displayName": "Minimal",
+      "description": "Interpolation with everything optional off: what must always build",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "INTERPOLATION_BUILD_TESTS": "OFF",
+        "INTERPOLATION_BUILD_EXAMPLES": "OFF",
+        "INTERPOLATION_INSTALL": "OFF"
+      }
     }
   ],
   "buildPresets": [
@@ -98,6 +110,10 @@
       "targets": [
         "interpolation_docs"
       ]
+    },
+    {
+      "name": "minimal",
+      "configurePreset": "minimal"
     }
   ],
   "testPresets": [

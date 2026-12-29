@@ -3,7 +3,8 @@
 Interpolation is a C++23 header-only template library for one-dimensional
 interpolation and polynomial operations. Abscissae are real floating-point
 values; ordinates and polynomial coefficients may be real or complex where
-noted below. The library has no external dependencies.
+noted below. Its one dependency is NumericConcepts, header-only, which CMake
+finds or fetches.
 
 ## Available routines
 
@@ -12,11 +13,13 @@ noted below. The library has no external dependencies.
 | `Linear` | Piecewise-linear interpolation and derivative | 2 nodes |
 | `CubicSpline` | Smooth piecewise-cubic interpolation | 2 nodes; 4 for not-a-knot or periodic |
 | `AkimaSpline` | Local piecewise-cubic interpolation for real or complex ordinates | 3 nodes |
+| `MonotoneCubic` | Piecewise-cubic interpolation that keeps the monotonicity of real data | 2 nodes |
 | `Lagrange` | Global polynomial interpolation of sampled values | 1 node |
 | `LagrangeBasis` | Individual Lagrange cardinal basis functions | 1 node |
 | `Polynomial` | Polynomial evaluation, calculus, and arithmetic | Defaults to zero; otherwise 1 coefficient |
 | `CubicSplineSystem` | The spline system for a fixed grid, factorised once and reused across datasets | 2 nodes; 4 for not-a-knot or periodic |
 | `TridiagonalFactorization` | A tridiagonal matrix reduced once, ready to act on many right-hand sides | 1 row |
+| `InverseFunction` | The inverse of a strictly monotone function on an interval, with its first three derivatives; built by `Inverse` | A function and an interval |
 
 Two-dimensional interpolation on rectilinear grids:
 
@@ -41,8 +44,12 @@ strictly increasing, and this is enforced at construction.
 
 - A C++23 compiler. GCC 13, GCC 14 and Clang 18 are the versions CI covers
 - CMake 3.24 or newer
-- No external dependencies. Git access is needed only when CMake fetches
-  GoogleTest to build the tests
+- NumericConcepts, header-only, which CMake finds or fetches. Git access is
+  needed only for that, and for GoogleTest when the tests are built. The
+  revision fetched is always pinned: `INTERPOLATION_NUMERICCONCEPTS_TAG` names
+  a fixed one (a release's tag, or a commit), never a branch, and it is the one
+  this version of Interpolation was tested with. Another can be given with
+  `-DINTERPOLATION_NUMERICCONCEPTS_TAG=<tag or commit>`
 - Doxygen 1.9 or newer only when building the API documentation
 
 The standard is carried on the exported target, so consumers do not need to

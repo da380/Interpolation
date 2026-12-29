@@ -3,7 +3,9 @@
 
 #include <cmath>
 #include <cstddef>
+#include <initializer_list>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -76,6 +78,61 @@ class LagrangeBasis {
 
     /** @brief Evaluate the `i`th basis function; the same as `Evaluate<0>`. */
     Real operator()(std::size_t i, Real x) const { return Value(i, x); }
+
+    /**
+     * @brief Every basis function at `x`, with its first two derivatives.
+     *
+     * One call for all `Size()` functions, which is what an element needs at
+     * a point. For each `i` the product over the other nodes of
+     * `(x - x_k + e)` is carried to second order in `e`; its three
+     * coefficients are the value and the two derivatives (the second halved).
+     * No division by `x - x_k` is made, so the result is as accurate on a
+     * node, or beside one, as anywhere else. The cost is `Size()` squared.
+     *
+     * A span of length zero skips that order.
+     *
+     * @param x Query abscissa.
+     * @param values Output, one per basis function, or empty.
+     * @param first Output, the first derivatives, or empty.
+     * @param second Output, the second derivatives, or empty.
+     * @throws std::invalid_argument if a span is neither empty nor of length
+     *         `Size()`.
+     */
+    void EvaluateAll(Real x, std::span<Real> values, std::span<Real> first,
+                     std::span<Real> second = {}) const {
+        const auto n = Size();
+        for (const auto given : {values.size(), first.size(), second.size()}) {
+            if (given != 0 && given != n) {
+                throw std::invalid_argument(
+                    "LagrangeBasis::EvaluateAll: an output of length " +
+                    std::to_string(given) + " for " + std::to_string(n) +
+                    " basis functions");
+            }
+        }
+        for (std::size_t i = 0; i < n; ++i) {
+            auto c0 = static_cast<Real>(1);
+            auto c1 = static_cast<Real>(0);
+            auto c2 = static_cast<Real>(0);
+            for (std::size_t k = 0; k < n; ++k) {
+                if (k == i) {
+                    continue;
+                }
+                const auto gap = x - _x[k];
+                c2 = c2 * gap + c1;
+                c1 = c1 * gap + c0;
+                c0 = c0 * gap;
+            }
+            if (!values.empty()) {
+                values[i] = _w[i] * c0;
+            }
+            if (!first.empty()) {
+                first[i] = _w[i] * c1;
+            }
+            if (!second.empty()) {
+                second[i] = static_cast<Real>(2) * _w[i] * c2;
+            }
+        }
+    }
 
   private:
     Real Value(std::size_t i, Real x) const {

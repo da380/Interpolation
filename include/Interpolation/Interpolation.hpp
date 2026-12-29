@@ -9,8 +9,10 @@
 #include <Interpolation/CubicSplineSystem.hpp>
 #include <Interpolation/Function.hpp>
 #include <Interpolation/Grid.hpp>
+#include <Interpolation/Inverse.hpp>
 #include <Interpolation/Lagrange.hpp>
 #include <Interpolation/Linear.hpp>
+#include <Interpolation/MonotoneCubic.hpp>
 #include <Interpolation/Piecewise.hpp>
 #include <Interpolation/Polynomial.hpp>
 #include <Interpolation/Samples.hpp>

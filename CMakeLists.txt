@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(Interpolation
-        VERSION 1.1.2
+        VERSION 1.2.0
         DESCRIPTION "Header-only C++23 library for one-dimensional interpolation and polynomial arithmetic"
         HOMEPAGE_URL "https://github.com/da380/Interpolation"
         LANGUAGES CXX)
@@ -22,34 +22,38 @@ include(CMakePackageConfigHelpers)
 # NumericConcepts is the library's only dependency: header-only, and used for
 # the Real / Complex / RealOrComplex vocabulary that the public concepts refine.
 #
-# The revision fetched is a cache variable whose default is main: the libraries
-# are one author's and move together, so on a development branch tracking main
-# is the point, and every library that fetches NumericConcepts asks for the
-# same revision, whichever of them declares it first. A release must name a
-# state that can be rebuilt, so the commit that tags a release sets this
-# default to the commit it was tested against, and the commit after it sets it
-# back to main. From outside: cmake -DINTERPOLATION_NUMERICCONCEPTS_TAG=<commit>
+# The revision fetched is a cache variable whose default is a fixed revision
+# (a release's tag, or a commit), the one every library of the family names
+# for NumericConcepts, so that a build can be made again and does not depend
+# on which library declares it first.
+# From outside: cmake -DINTERPOLATION_NUMERICCONCEPTS_TAG=<tag or commit>
 #
 # The package registry is excluded so that this never resolves from an
 # unrelated sibling project's build tree, which would make local builds depend
 # on directories outside this repository and diverge from CI.
 # ---------------------------------------------------------------------------
-set(INTERPOLATION_NUMERICCONCEPTS_TAG main CACHE STRING
+set(INTERPOLATION_NUMERICCONCEPTS_TAG v1.1.0 CACHE STRING
     "The NumericConcepts revision to fetch if none is installed")
 mark_as_advanced(INTERPOLATION_NUMERICCONCEPTS_TAG)
 
-find_package(NumericConcepts QUIET
-             NO_CMAKE_PACKAGE_REGISTRY
-             NO_CMAKE_SYSTEM_PACKAGE_REGISTRY)
+option(INTERPOLATION_INSTALL "Generate the install and export rules" ${PROJECT_IS_TOP_LEVEL})
+# A dependency fetched into this build installs itself only if its own switch
+# is on; when this library is to be installed, so must it be, or the exported
+# package would name one that is not there.
+if(INTERPOLATION_INSTALL)
+  set(NUMERICCONCEPTS_INSTALL ON CACHE BOOL "Install NumericConcepts alongside Interpolation")
+endif()
 
-if(NOT NumericConcepts_FOUND)
-  include(FetchContent)
-  FetchContent_Declare(
-    NumericConcepts
-    GIT_REPOSITORY https://github.com/da380/NumericConcepts.git
-    GIT_TAG ${INTERPOLATION_NUMERICCONCEPTS_TAG}
-    SYSTEM)
-  FetchContent_MakeAvailable(NumericConcepts)
+include(FetchContent)
+FetchContent_Declare(
+  NumericConcepts
+  GIT_REPOSITORY https://github.com/da380/NumericConcepts.git
+  GIT_TAG ${INTERPOLATION_NUMERICCONCEPTS_TAG}
+  SYSTEM
+  FIND_PACKAGE_ARGS NO_CMAKE_PACKAGE_REGISTRY NO_CMAKE_SYSTEM_PACKAGE_REGISTRY)
+FetchContent_MakeAvailable(NumericConcepts)
+if(NOT TARGET NumericConcepts::NumericConcepts)
+  add_library(NumericConcepts::NumericConcepts ALIAS NumericConcepts)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -68,33 +72,40 @@ target_include_directories(Interpolation INTERFACE
 
 # ---------------------------------------------------------------------------
 # Install and export, so find_package(Interpolation) works from an install tree
+#
+# INTERPOLATION_INSTALL (above) is on when this is the top-level project and
+# off when it is consumed by another, whose own install would otherwise carry
+# this library's files and whose export sets would have to hold
+# NumericConcepts.
 # ---------------------------------------------------------------------------
-install(TARGETS Interpolation EXPORT InterpolationTargets)
+if(INTERPOLATION_INSTALL)
+  install(TARGETS Interpolation EXPORT InterpolationTargets)
 
-install(DIRECTORY include/Interpolation
-        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-        FILES_MATCHING PATTERN "*.hpp")
+  install(DIRECTORY include/Interpolation
+          DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+          FILES_MATCHING PATTERN "*.hpp")
 
-install(EXPORT InterpolationTargets
-        FILE InterpolationTargets.cmake
-        NAMESPACE Interpolation::
-        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Interpolation)
+  install(EXPORT InterpolationTargets
+          FILE InterpolationTargets.cmake
+          NAMESPACE Interpolation::
+          DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Interpolation)
 
-write_basic_package_version_file(
-  ${CMAKE_CURRENT_BINARY_DIR}/InterpolationConfigVersion.cmake
-  VERSION ${PROJECT_VERSION}
-  COMPATIBILITY SameMajorVersion
-  ARCH_INDEPENDENT)
+  write_basic_package_version_file(
+    ${CMAKE_CURRENT_BINARY_DIR}/InterpolationConfigVersion.cmake
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMajorVersion
+    ARCH_INDEPENDENT)
 
-configure_package_config_file(
-  cmake/InterpolationConfig.cmake.in
-  ${CMAKE_CURRENT_BINARY_DIR}/InterpolationConfig.cmake
-  INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Interpolation)
+  configure_package_config_file(
+    cmake/InterpolationConfig.cmake.in
+    ${CMAKE_CURRENT_BINARY_DIR}/InterpolationConfig.cmake
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Interpolation)
 
-install(FILES
-        ${CMAKE_CURRENT_BINARY_DIR}/InterpolationConfig.cmake
-        ${CMAKE_CURRENT_BINARY_DIR}/InterpolationConfigVersion.cmake
-        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Interpolation)
+  install(FILES
+          ${CMAKE_CURRENT_BINARY_DIR}/InterpolationConfig.cmake
+          ${CMAKE_CURRENT_BINARY_DIR}/InterpolationConfigVersion.cmake
+          DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Interpolation)
+endif()
 
 # ---------------------------------------------------------------------------
 # Developer targets, only when this is the top-level project

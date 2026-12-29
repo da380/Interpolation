@@ -384,6 +384,126 @@ SplitAtRepeats(const XRange &x, const YRange &y, Builder build) {
     return Piecewise<Piece>{std::move(breakpoints), std::move(pieces)};
 }
 
+/**
+ * @brief The antiderivative of a Piecewise as one continuous function.
+ *
+ * Each piece is integrated by its own rule (the cumulative table of a
+ * piecewise polynomial, or a closed form), and the pieces are chained at the
+ * breakpoints, so that the result is continuous across a jump of the
+ * integrand and zero at the first breakpoint. Its derivatives are the
+ * Piecewise's own, one order down: `Evaluate<1>` is the integrand,
+ * right-continuous at a breakpoint as the Piecewise is, and `EvaluateFrom`
+ * names the side.
+ *
+ * The node owns its Piecewise. Queries beyond the breakpoints continue the
+ * first or the last piece.
+ *
+ * @tparam F The piece type: a piecewise polynomial, or a function that knows
+ *           its own antiderivative.
+ */
+template <Function1D F>
+    requires PiecewisePolynomial1D<F> || Antidifferentiable1D<F>
+class PiecewiseIntegral {
+  public:
+    /** @brief Abscissa precision. */
+    using Real = typename F::Real;
+    /** @brief Value type, real or complex. */
+    using Scalar = typename F::Scalar;
+
+    /** @brief Construct the node, taking ownership of its operand. */
+    explicit PiecewiseIntegral(Piecewise<F> f) : _f{std::move(f)} {
+        const auto count = _f.PieceCount();
+        if constexpr (PiecewisePolynomial1D<F>) {
+            _tables.resize(count);
+            for (std::size_t k = 0; k < count; ++k) {
+                const auto piece = _f.Piece(k);
+                const auto n = piece.Size();
+                _tables[k].assign(n, Scalar{});
+                for (std::size_t i = 0; i + 1 < n; ++i) {
+                    _tables[k][i + 1] =
+                        _tables[k][i] +
+                        piece.SegmentIntegral(i, piece.Node(i + 1) -
+                                                     piece.Node(i));
+                }
+            }
+        }
+        _base.assign(count, Scalar{});
+        _offset.assign(count, Scalar{});
+        for (std::size_t k = 0; k < count; ++k) {
+            _base[k] = Within(k, _f.Breakpoint(k));
+            if (k + 1 < count) {
+                _offset[k + 1] =
+                    _offset[k] + Within(k, _f.Breakpoint(k + 1)) - _base[k];
+            }
+        }
+    }
+
+    /**
+     * @brief Evaluate the node or its `N`th derivative.
+     * @tparam N Derivative order; `0` is the value itself.
+     * @param x Query abscissa.
+     */
+    template <std::size_t N = 0> Scalar Evaluate(Real x) const {
+        return EvaluateFrom<N>(x, Side::Right);
+    }
+
+    /**
+     * @brief Evaluate from a named side of a breakpoint.
+     *
+     * The value is continuous, so the side matters only for the derivatives.
+     */
+    template <std::size_t N = 0> Scalar EvaluateFrom(Real x, Side side) const {
+        if constexpr (N == 0) {
+            const auto k = _f.IndexOf(x, side);
+            return _offset[k] + Within(k, x) - _base[k];
+        } else {
+            return _f.template EvaluateFrom<N - 1>(x, side);
+        }
+    }
+
+    /** @brief Evaluate the node; the same as `Evaluate<0>`. */
+    Scalar operator()(Real x) const { return Evaluate<0>(x); }
+
+    /** @brief Definite integral over `[a, b]`. */
+    Scalar Integral(Real a, Real b) const {
+        return Evaluate<0>(b) - Evaluate<0>(a);
+    }
+
+    /** @brief The Piecewise that is integrated. */
+    const Piecewise<F> &Integrand() const { return _f; }
+
+  private:
+    Piecewise<F> _f;
+    std::vector<std::vector<Scalar>>
+        _tables;                 // each piece's integral to its nodes
+    std::vector<Scalar> _base;   // each piece's own primitive at its lower end
+    std::vector<Scalar> _offset; // the integral from the first breakpoint to it
+
+    // Piece k's own primitive at x, from whatever origin its rule has.
+    Scalar Within(std::size_t k, Real x) const {
+        const auto piece = _f.Piece(k);
+        if constexpr (PiecewisePolynomial1D<F>) {
+            const auto i = piece.Segment(x);
+            return _tables[k][i] + piece.SegmentIntegral(i, x - piece.Node(i));
+        } else {
+            return piece.Antiderivative(x);
+        }
+    }
+};
+
+/**
+ * @brief The antiderivative of a Piecewise, continuous across its breakpoints.
+ *
+ * Zero at the first breakpoint. The Piecewise is taken by value: move it in,
+ * or pass a copy.
+ */
+template <Function1D F>
+    requires PiecewisePolynomial1D<F> || Antidifferentiable1D<F>
+auto
+Primitive(Piecewise<F> f) {
+    return PiecewiseIntegral<F>{std::move(f)};
+}
+
 } // namespace Interpolation
 
 #endif // INTERPOLATION_PIECEWISE_HPP

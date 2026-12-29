@@ -26,6 +26,10 @@ add_executable(interpolation_tests
                TestAtNodes.cpp
                TestPeriodic.cpp
                TestBicubicConditions.cpp
+               TestMonotoneCubic.cpp
+               TestInverse.cpp
+               TestPiecewiseIntegral.cpp
+               TestLagrangeAll.cpp
                AllocationCounter.cpp)
 
 target_link_libraries(interpolation_tests PRIVATE Interpolation::Interpolation gtest_main)
